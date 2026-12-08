@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#0B5F69">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
-<!-- Notulin v1.0 · Tahap 1 (live) · 8 Des 2026 -->
+<!-- Notulin v1.1 · Tahap 1 (live) · 8 Des 2026 -->
 <style>
 :root{--ink:#15171C;--abu:#5A606B;--garis:#E3E6EA;--latar:#F6F7F9;--utama:#0B5F69;--merah:#C2362F;
 --k:#1F4E8C;--kb:#E8F1FB;--kl:#CFE0F5;--t:#B35F00;--tt:#8A4B00;--tb:#FFF4E5;--tl:#FFE2BA;--p:#5B3B8C;--pb:#F1ECF8;--pl:#E2D6F2}
@@ -82,6 +82,7 @@ footer.bawah{position:sticky;bottom:0;display:flex;flex-wrap:wrap;align-items:ce
 #meter{display:flex;align-items:flex-end;gap:3px;height:28px}
 #meter span{width:4px;height:3px;background:var(--utama);border-radius:2px;transition:height .08s}
 #catatAudio{flex:1 1 260px;font-size:13px;color:var(--abu)}
+.jeda{text-align:center;font-size:12px;color:var(--abu);padding:4px 0;margin:4px 0;border-top:1px dashed var(--garis);border-bottom:1px dashed var(--garis)}
 /* riwayat */
 .baris{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 0;border-top:1px solid var(--garis)}
 .baris:first-of-type{border-top:0}
@@ -123,8 +124,8 @@ footer.bawah{position:sticky;bottom:0;display:flex;flex-wrap:wrap;align-items:ce
   <aside>
     <div class="kartu">
       <h2>Glosarium</h2>
-      <p>Perbaiki kata yang sering salah dengar. Format <b>salah = benar</b>, satu per baris. Baris tanpa "=" disimpan sebagai daftar istilah (untuk Whisper).</p>
-      <textarea id="iGlos" style="min-height:180px" placeholder="u de de = UDD&#10;bpjs = BPJS&#10;kosdis = Kosdis&#10;Smin"></textarea>
+      <p>Perbaiki kata yang sering salah dengar. Format <b>salah = benar</b>, satu per baris. Istilah Inggris perlu didaftarkan di sini, contoh: <b>kitab = GitHub</b>, <b>gitar = GitHub</b>. Baris tanpa "=" disimpan sebagai daftar istilah (untuk Whisper).</p>
+      <textarea id="iGlos" style="min-height:180px" placeholder="u de de = UDD&#10;kitab = GitHub&#10;gitar = GitHub&#10;kosdis = Kosdis&#10;Smin"></textarea>
       <div class="info" id="infoGlos"></div>
     </div>
     <div class="kartu">
@@ -170,7 +171,8 @@ footer.bawah{position:sticky;bottom:0;display:flex;flex-wrap:wrap;align-items:ce
     <div class="kartu">
       <h2>1 · Buat notulen</h2>
       <p>Prompt berisi transkrip, penanda, dan format notula resmi (identitas rapat, peserta, agenda, pembahasan, keputusan, tindak lanjut: siapa · apa · kapan). Salin, lalu tempel ke Claude.</p>
-      <div class="aksi"><button class="btn utama besar" id="bPrompt">Salin prompt notulen</button><a class="btn besar" href="https://claude.ai/new" target="_blank" rel="noopener">Buka Claude</a></div>
+      <div class="info"><b>Transkrip panjang?</b> Unduh .txt, lampirkan ke Claude, lalu tempel prompt format di bawah.</div>
+      <div class="aksi"><button class="btn utama besar" id="bPromptFormat">Salin prompt format saja</button><button class="btn besar" id="bPrompt">Salin prompt + transkrip</button><a class="btn besar" href="https://claude.ai/new" target="_blank" rel="noopener">Buka Claude</a></div>
     </div>
     <div class="kartu">
       <h2>2 · Versi rapi (Whisper)</h2>
@@ -187,7 +189,7 @@ footer.bawah{position:sticky;bottom:0;display:flex;flex-wrap:wrap;align-items:ce
     <div class="kartu">
       <h2>Unduh</h2>
       <button class="btn kiri" id="bDoc">Word (.doc)</button>
-      <button class="btn kiri" id="bTxt">Teks (.txt)</button>
+      <button class="btn utama kiri" id="bTxt">Teks (.txt), untuk dilampirkan ke Claude</button>
       <button class="btn kiri" id="bJson">Data Notulin (.json)</button>
     </div>
     <div class="kartu">
@@ -217,6 +219,8 @@ const LS = {
   set(k, v) { try { localStorage.setItem('notulin.' + k, JSON.stringify(v)); } catch (e) {} }
 };
 let tToast;
+let tSegTerakhir = 0, sudahIngatHening = false;
+const jumlahKalimat = () => R ? R.seg.filter(s => !s.jeda).length : 0;
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('ada'); clearTimeout(tToast); tToast = setTimeout(() => el.classList.remove('ada'), 3200); }
 const tglPanjang = ms => new Date(ms).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const jamDinding = ms => new Date(ms).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
@@ -310,6 +314,13 @@ function perbaruiWaktu() {
   $('#hPill').classList.toggle('rek', L.jalan);
 }
 setInterval(() => { if (L.jalan) perbaruiWaktu(); }, 1000);
+function cekHening() {
+  if (!L.jalan || !R || sudahIngatHening || Date.now() - tSegTerakhir < 5 * 60e3) return;
+  sudahIngatHening = true;
+  setStatus('hening 5 menit: rekaman tetap jalan. Jeda?', 'kuning');
+  toast('Belum ada kalimat 5 menit. Rekaman tetap jalan; tekan jeda kalau rapat sudah selesai.');
+}
+setInterval(cekHening, 30000);
 
 // ---------- layar siap ----------
 function isiSiap() {
@@ -463,13 +474,15 @@ function tampilInterim(t) {
 
 // ---------- mulai / jeda / selesai ----------
 function mulai() {
-  L.jalan = true; L.tJalan = Date.now(); L.gagalBeruntun = 0;
+  L.jalan = true; L.tJalan = Date.now(); L.gagalBeruntun = 0; tSegTerakhir = Date.now(); sudahIngatHening = false;
   mulaiRek(); kunciLayar(); perbaruiWaktu(); perbaruiFooter(); tampil('live');
 }
 function jeda() {
   if (!L.jalan) return;
   R.durasi = waktuJalan(); L.jalan = false;
   hentikanRek();
+  R.seg.push({ id: 'j' + Date.now().toString(36), t: R.durasi, jeda: true, p: null, teks: '', tanda: null });
+  $('#daftar').appendChild(nodeSeg(R.seg[R.seg.length - 1]));
   if (L.mr && L.mr.state === 'recording') { try { L.mr.pause(); } catch (e) {} }
   setStatus('dijeda'); lepasLayar(); simpanNanti(); perbaruiWaktu(); perbaruiFooter();
 }
@@ -497,7 +510,7 @@ function perbaruiFooter() {
     ? '<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M7 4l12 7-12 7z" fill="#fff"/></svg>'
     : '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="3" width="4" height="14" rx="1" fill="#fff"/><rect x="12" y="3" width="4" height="14" rx="1" fill="#fff"/></svg>';
   if (R) $('#catatAudio').textContent = (L.mr ? (L.jalan ? 'Audio ikut direkam' : 'Rekaman audio dijeda') : (R.status === 'jalan' ? 'Audio tidak direkam' : 'Rapat selesai · tekan ▶ untuk melanjutkan'))
-    + ' · ' + R.seg.length + ' kalimat · tersimpan di perangkat ini saja';
+    + ' · ' + jumlahKalimat() + ' kalimat · tersimpan di perangkat ini saja';
 }
 $('#bJeda').onclick = () => { L.jalan ? jeda() : lanjut(); };
 $('#bSelesai').onclick = () => { if (confirm('Akhiri rapat dan hentikan rekaman?')) selesai(); };
@@ -515,6 +528,7 @@ function tambahSeg(teks) {
   L.interimMulai = null;
   if (L.tandaTunda) { s.tanda = L.tandaTunda; L.tandaTunda = null; tandaiTombolTunda(); }
   R.seg.push(s);
+  const adaLagi = sudahIngatHening; tSegTerakhir = Date.now(); sudahIngatHening = false; if (adaLagi) setStatus('mendengarkan · Bahasa Indonesia');
   const d = $('#daftar'), diBawah = d.scrollHeight - d.scrollTop - d.clientHeight < 80;
   $('#kosong').classList.add('hide');
   d.appendChild(nodeSeg(s));
@@ -523,6 +537,7 @@ function tambahSeg(teks) {
   perbaruiFooter(); simpanNanti();
 }
 function nodeSeg(s) {
+  if (s.jeda) { const j = document.createElement('div'); j.className = 'jeda'; j.dataset.id = s.id; j.textContent = '— jeda ' + jam(s.t) + ' —'; return j; }
   const el = document.createElement('div');
   el.className = 'seg' + (s.tanda ? ' ' + s.tanda : '') + (L.pilih === s.id ? ' pilih' : '');
   el.dataset.id = s.id;
@@ -581,7 +596,7 @@ function tandai(k) {
     if (L.tandaTunda) toast(TANDA[k] + ' akan menempel ke kalimat yang sedang diucapkan.');
     return;
   }
-  const s = (L.pilih && cariSeg(L.pilih)) || R.seg[R.seg.length - 1];
+  const s = (L.pilih && cariSeg(L.pilih)) || R.seg.filter(x => !x.jeda).pop();
   if (!s) { toast('Belum ada kalimat untuk ditandai.'); return; }
   s.tanda = s.tanda === k ? null : k;
   const lamaPilih = L.pilih; L.pilih = null; gantiNode(s);
@@ -633,8 +648,8 @@ function hitungTanda() { const c = { K: 0, T: 0, P: 0 }; R.seg.forEach(s => { if
 async function bukaSelesai() {
   tampil('selesai');
   const c = hitungTanda();
-  $('#hSub').textContent = 'Durasi ' + jam(R.durasi) + ' · ' + R.peserta.length + ' peserta · ' + R.seg.length + ' kalimat · ' + (c.K + c.T + c.P) + ' penanda';
-  $('#infoTrans').textContent = R.seg.length + ' kalimat · mulai ' + jamDinding(R.mulai) + (R.selesai ? ' – ' + jamDinding(R.selesai) : '') + ' · ' + tglPanjang(R.mulai);
+  $('#hSub').textContent = 'Durasi ' + jam(R.durasi) + ' · ' + R.peserta.length + ' peserta · ' + jumlahKalimat() + ' kalimat · ' + (c.K + c.T + c.P) + ' penanda';
+  $('#infoTrans').textContent = jumlahKalimat() + ' kalimat · mulai ' + jamDinding(R.mulai) + (R.selesai ? ' – ' + jamDinding(R.selesai) : '') + ' · ' + tglPanjang(R.mulai);
   $('#ringkasTanda').innerHTML = '<b style="color:var(--k)">' + c.K + ' Keputusan</b> · <b style="color:var(--tt)">' + c.T + ' Tugas</b> · <b style="color:var(--p)">' + c.P + ' Penting</b>';
   $('#infoAudio').textContent = 'Memeriksa rekaman…'; $('#bAudio').disabled = true;
   let pot = [];
@@ -647,12 +662,12 @@ async function bukaSelesai() {
 }
 const namaFile = ext => (R.judul.replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim() || 'Rapat') + ext;
 function unduh(nama, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nama; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
-function barisTranskrip(s) { return '[' + jam(s.t) + '] ' + (s.p || 'Pembicara ?') + ': ' + s.teks + (s.tanda ? ' [' + TANDA[s.tanda].toUpperCase() + ']' : ''); }
+function barisTranskrip(s) { if (s.jeda) return '— jeda ' + jam(s.t) + ' —'; return '[' + jam(s.t) + '] ' + (s.p || 'Pembicara ?') + ': ' + s.teks + (s.tanda ? ' [' + TANDA[s.tanda].toUpperCase() + ']' : ''); }
 function teksTranskrip() {
   return ['TRANSKRIP RAPAT — ' + R.judul, tglPanjang(R.mulai) + ' · mulai ' + jamDinding(R.mulai) + ' · durasi ' + jam(R.durasi) + ' · ' + (R.mode === 'online' ? 'online' : 'tatap muka'),
     'Peserta: ' + (R.peserta.join(', ') || '-'), ''].concat(R.seg.map(barisTranskrip)).join('\n');
 }
-function promptNotulen() {
+function promptNotulen(sertakanTranskrip = true) {
   return [
     'Kamu notulis rapat profesional. Susun NOTULA RAPAT resmi dalam Bahasa Indonesia dari transkrip di bawah.',
     'Transkrip berasal dari speech-to-text, jadi mungkin ada salah dengar: perbaiki sesuai konteks, tapi JANGAN mengarang isi yang tidak ada.',
@@ -678,8 +693,8 @@ function promptNotulen() {
     'Peserta: ' + (R.peserta.join(', ') || '…'),
     R.istilah && R.istilah.length ? 'Istilah penting: ' + R.istilah.join(', ') : '',
     '',
-    'TRANSKRIP',
-  ].filter((x, i, a) => !(x === '' && a[i - 1] === '')).concat(R.seg.map(barisTranskrip)).join('\n');
+    sertakanTranskrip ? 'TRANSKRIP' : 'TRANSKRIP: terlampir sebagai file .txt. Lampirkan file itu bersama prompt ini.',
+  ].filter((x, i, a) => !(x === '' && a[i - 1] === '')).concat(sertakanTranskrip ? R.seg.map(barisTranskrip) : []).join('\n');
 }
 async function salin(t) {
   try { await navigator.clipboard.writeText(t); return true; }
@@ -688,9 +703,13 @@ async function salin(t) {
     let ok = false; try { ok = document.execCommand('copy'); } catch (e2) {} ta.remove(); return ok;
   }
 }
+$('#bPromptFormat').onclick = async () => {
+  if (!R.seg.length) { toast('Transkrip masih kosong.'); return; }
+  toast(await salin(promptNotulen(false)) ? 'Prompt format tersalin. Lampirkan file .txt lalu tempel di Claude.' : 'Gagal menyalin, coba lagi.');
+};
 $('#bPrompt').onclick = async () => {
   if (!R.seg.length) { toast('Transkrip masih kosong.'); return; }
-  toast(await salin(promptNotulen()) ? 'Prompt tersalin (' + R.seg.length + ' kalimat). Tempel di Claude.' : 'Gagal menyalin — unduh .txt lalu tempel isinya.');
+  toast(await salin(promptNotulen()) ? 'Prompt tersalin (' + jumlahKalimat() + ' kalimat). Tempel di Claude.' : 'Gagal menyalin — unduh .txt lalu tempel isinya.');
 };
 $('#bTxt').onclick = () => unduh(namaFile('.txt'), new Blob([teksTranskrip()], { type: 'text/plain;charset=utf-8' }));
 $('#bJson').onclick = () => unduh(namaFile('.notulin.json'), new Blob([JSON.stringify({ format: 'notulin', v: 1, rapat: R }, null, 1)], { type: 'application/json' }));
@@ -699,7 +718,7 @@ $('#bDoc').onclick = () => {
   const html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>' + esc(R.judul) + '</title>'
     + '<style>body{font-family:Calibri,Arial,sans-serif;font-size:11pt}h1{font-size:16pt;margin:0 0 4pt}table{border-collapse:collapse;width:100%}td{vertical-align:top;padding:3pt 6pt;border-bottom:1px solid #ddd;font-size:11pt}.j{color:#666;width:60pt}.o{font-weight:bold;width:110pt}</style></head><body>'
     + '<h1>Transkrip Rapat — ' + esc(R.judul) + '</h1><p>' + esc(tglPanjang(R.mulai)) + ' · mulai ' + jamDinding(R.mulai) + ' · durasi ' + jam(R.durasi) + ' · ' + (R.mode === 'online' ? 'online' : 'tatap muka') + '<br>Peserta: ' + esc(R.peserta.join(', ') || '-') + '</p><table>'
-    + R.seg.map(s => '<tr' + (s.tanda ? ' style="background:' + warna[s.tanda] + '"' : '') + '><td class="j">' + jam(s.t) + '</td><td class="o">' + esc(s.p || '?') + '</td><td>' + (s.tanda ? '<b>[' + TANDA[s.tanda].toUpperCase() + ']</b> ' : '') + esc(s.teks) + '</td></tr>').join('')
+    + R.seg.map(s => s.jeda ? '<tr><td class="j">' + jam(s.t) + '</td><td colspan="2"><i>— jeda —</i></td></tr>' : '<tr' + (s.tanda ? ' style="background:' + warna[s.tanda] + '"' : '') + '><td class="j">' + jam(s.t) + '</td><td class="o">' + esc(s.p || '?') + '</td><td>' + (s.tanda ? '<b>[' + TANDA[s.tanda].toUpperCase() + ']</b> ' : '') + esc(s.teks) + '</td></tr>').join('')
     + '</table></body></html>';
   unduh(namaFile('.doc'), new Blob(['﻿' + html], { type: 'application/msword' }));
 };
@@ -726,7 +745,7 @@ async function bukaRiwayat() {
   let daftar = [];
   try { daftar = await DB.semua('rapat'); } catch (e) { el.innerHTML = '<div class="info">Penyimpanan perangkat tidak bisa dibuka.</div>'; return; }
   daftar.sort((a, b) => b.mulai - a.mulai);
-  el.innerHTML = daftar.length ? daftar.map(r => '<div class="baris"><div class="nm"><b>' + esc(r.judul) + '</b><span class="info">' + tglPanjang(r.mulai) + ' · ' + jamDinding(r.mulai) + ' · ' + jam(r.durasi || 0) + ' · ' + (r.seg || []).length + ' kalimat'
+  el.innerHTML = daftar.length ? daftar.map(r => '<div class="baris"><div class="nm"><b>' + esc(r.judul) + '</b><span class="info">' + tglPanjang(r.mulai) + ' · ' + jamDinding(r.mulai) + ' · ' + jam(r.durasi || 0) + ' · ' + (r.seg || []).filter(x => !x.jeda).length + ' kalimat'
     + (r.status === 'jalan' ? ' · <b style="color:#A32A24">terputus</b>' : '') + '</span></div><button class="btn" data-buka="' + r.id + '">Buka</button><button class="btn" data-hapus="' + r.id + '" aria-label="Hapus ' + esc(r.judul) + '">Hapus</button></div>').join('')
     : '<div class="info">Belum ada rapat tersimpan di perangkat ini.</div>';
 }
