@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#0B5F69">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
-<!-- Notulin v1.1 · Tahap 1 (live) · 8 Des 2026 -->
+<!-- Notulin v1.2 · Tahap 1 (live) · 9 Des 2026 -->
 <style>
 :root{--ink:#15171C;--abu:#5A606B;--garis:#E3E6EA;--latar:#F6F7F9;--utama:#0B5F69;--merah:#C2362F;
 --k:#1F4E8C;--kb:#E8F1FB;--kl:#CFE0F5;--t:#B35F00;--tt:#8A4B00;--tb:#FFF4E5;--tl:#FFE2BA;--p:#5B3B8C;--pb:#F1ECF8;--pl:#E2D6F2}
@@ -116,6 +116,9 @@ footer.bawah{position:sticky;bottom:0;display:flex;flex-wrap:wrap;align-items:ce
         <div class="seg2" role="group" aria-label="Jenis rapat"><button id="mTatap" class="aktif">Tatap muka</button><button id="mOnline">Online (Zoom/Meet)</button></div>
         <div class="info" id="infoMode" style="margin-top:6px">Mikrofon laptop menangkap suara ruangan.</div>
       </div>
+      <div><div class="sub" style="font-weight:600;color:var(--ink);margin-bottom:6px">Jenis acara</div>
+        <div class="seg2" role="group" aria-label="Jenis acara"><button id="aRapat" class="aktif">Rapat</button><button id="aKuliah">Kuliah / materi</button></div>
+      </div>
       <label>Peserta <small>satu nama per baris · urutan = tombol angka 1–9 saat rapat</small><textarea id="iPeserta" placeholder="Ketua&#10;Koord. Gudang&#10;Apoteker RJ"></textarea></label>
       <button class="btn utama besar" id="bMulai">Mulai rapat</button>
       <div class="info">Teks live memakai layanan suara Google di Chrome (perlu internet). Audio rapat juga direkam dan disimpan <b>hanya di perangkat ini</b>, untuk versi rapi lewat Whisper nanti.</div>
@@ -130,7 +133,7 @@ footer.bawah{position:sticky;bottom:0;display:flex;flex-wrap:wrap;align-items:ce
     </div>
     <div class="kartu">
       <h2>Tombol cepat saat rapat</h2>
-      <p><b>K</b> Keputusan · <b>T</b> Tugas · <b>P</b> Penting<br><b>1–9</b> pilih pembicara · klik kalimat untuk mengedit</p>
+      <p id="tombolCepat"></p>
     </div>
   </aside>
 </section>
@@ -154,6 +157,7 @@ footer.bawah{position:sticky;bottom:0;display:flex;flex-wrap:wrap;align-items:ce
         </div>
         <div class="info">Menempel ke kalimat terakhir (atau kalimat yang dipilih).</div>
       </div>
+      <div class="kartu"><h2>Tambah istilah sekarang</h2><p>Kalau ada kata salah, tulis <b>yang salah = yang benar</b>. Perbaikan juga berlaku untuk kalimat sebelumnya.</p><input type="text" id="iIstilah" placeholder="gambar pentin = gabapentin"><button class="btn utama kiri" id="bIstilah">Tambah &amp; perbaiki</button></div>
       <div class="kartu"><h2>Siapa yang bicara?</h2><div id="orang"></div></div>
       <div class="kartu"><h2 id="jmlPenanda">Penanda (0)</h2><div id="penanda"></div></div>
     </aside>
@@ -210,7 +214,9 @@ footer.bawah{position:sticky;bottom:0;display:flex;flex-wrap:wrap;align-items:ce
 <script>
 'use strict';
 const $ = s => document.querySelector(s);
-const TANDA = { K: 'Keputusan', T: 'Tugas', P: 'Penting' };
+let TANDA = { K: 'Keputusan', T: 'Tugas', P: 'Penting' };
+const TANDA_RAPAT = { K: 'Keputusan', T: 'Tugas', P: 'Penting' }, TANDA_KULIAH = { K: 'Definisi', T: 'Pertanyaan', P: 'Penting' };
+let ACARA = 'rapat';
 const pad = n => String(n).padStart(2, '0');
 const jam = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return pad(Math.floor(s / 3600)) + ':' + pad(Math.floor(s / 60) % 60) + ':' + pad(s % 60); };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -329,8 +335,27 @@ function isiSiap() {
   $('#iGlos').value = LS.get('glosarium', '');
   infoGlos();
   pilihMode(LS.get('mode', 'tatap'));
+  pilihAcara(LS.get('acara', 'rapat'));
   $('#bnrBrowser').classList.toggle('hide', !!SR);
 }
+function setAcara(a) {
+  const kuliah = a === 'kuliah';
+  TANDA = kuliah ? TANDA_KULIAH : TANDA_RAPAT;
+  document.querySelectorAll('.tanda button').forEach(b => {
+    b.firstChild.textContent = TANDA[b.dataset.tanda] + ' ';
+    b.querySelector('kbd').textContent = kuliah ? { K: 'D', T: 'Q', P: 'P' }[b.dataset.tanda] : b.dataset.tanda;
+  });
+  $('#tombolCepat').innerHTML = kuliah
+    ? '<b>D</b> Definisi · <b>Q</b> Pertanyaan · <b>P</b> Penting<br><b>1–9</b> pilih pembicara · klik kalimat untuk mengedit'
+    : '<b>K</b> Keputusan · <b>T</b> Tugas · <b>P</b> Penting<br><b>1–9</b> pilih pembicara · klik kalimat untuk mengedit';
+}
+function pilihAcara(a) {
+  ACARA = a === 'kuliah' ? 'kuliah' : 'rapat';
+  $('#aRapat').classList.toggle('aktif', ACARA === 'rapat'); $('#aKuliah').classList.toggle('aktif', ACARA === 'kuliah');
+  LS.set('acara', ACARA); setAcara(ACARA);
+}
+$('#aRapat').onclick = () => pilihAcara('rapat');
+$('#aKuliah').onclick = () => pilihAcara('kuliah');
 function infoGlos() { const g = bacaGlos($('#iGlos').value); $('#infoGlos').textContent = g.koreksi + ' koreksi aktif · ' + g.istilah.length + ' istilah'; }
 function pilihMode(m) {
   L.mode = m === 'online' ? 'online' : 'tatap';
@@ -342,15 +367,30 @@ function pilihMode(m) {
 $('#mTatap').onclick = () => pilihMode('tatap');
 $('#mOnline').onclick = () => pilihMode('online');
 $('#iGlos').oninput = infoGlos;
+const kapital = t => t.charAt(0).toUpperCase() + t.slice(1);
+$('#bIstilah').onclick = () => {
+  const baris = ($('#iIstilah').value || '').trim();
+  const i = baris.indexOf('=');
+  if (!R || i < 1 || !baris.slice(i + 1).trim()) { toast('Format: yang salah = yang benar'); return; }
+  const t = $('#iGlos');
+  t.value = (t.value.trim() ? t.value.replace(/\s+$/, '') + '\n' : '') + baris;
+  LS.set('glosarium', t.value); infoGlos(); bacaGlos(t.value);
+  let n = 0;
+  R.seg.forEach(s => { if (s.jeda) return; const baru = kapital(koreksi(s.teks)); if (baru !== s.teks) { s.teks = baru; n++; gantiNode(s); } });
+  if (n) simpanNanti();
+  $('#iIstilah').value = '';
+  toast('Istilah ditambahkan' + (n ? ', ' + n + ' kalimat sebelumnya ikut diperbaiki.' : '.'));
+};
 
 $('#bMulai').onclick = async () => {
   const peserta = $('#iPeserta').value.split('\n').map(s => s.trim()).filter(Boolean).filter((s, i, a) => a.indexOf(s) === i).slice(0, 30);
   const glos = $('#iGlos').value;
   LS.set('peserta', peserta); LS.set('glosarium', glos); LS.set('mode', L.mode);
   const g = bacaGlos(glos);
-  R = { id: 'r' + Date.now(), v: 1, judul: $('#iJudul').value.trim() || 'Rapat', mode: L.mode, peserta, istilah: g.istilah,
+  R = { id: 'r' + Date.now(), v: 1, acara: ACARA, judul: $('#iJudul').value.trim() || 'Rapat', mode: L.mode, peserta, istilah: g.istilah,
     mulai: Date.now(), selesai: null, durasi: 0, status: 'jalan', seg: [], audioN: 0, audioBag: 0 };
   L.pembicara = null; L.pilih = null; L.tandaTunda = null; L.izinDitolak = false;
+  setAcara(ACARA);
   $('#bMulai').disabled = true;
   try {
     renderSemua(); tampil('live');
@@ -638,7 +678,8 @@ document.addEventListener('keydown', e => {
   const tg = e.target;
   if (tg.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toUpperCase();
-  if (TANDA[k]) { e.preventDefault(); tandai(k); }
+  const kode = (R.acara === 'kuliah' ? { D: 'K', Q: 'T', P: 'P' } : { K: 'K', T: 'T', P: 'P' })[k];
+  if (kode) { e.preventDefault(); tandai(kode); }
   else if (/^[1-9]$/.test(e.key)) { const p = R.peserta[+e.key - 1]; if (p) { e.preventDefault(); setPembicara(L.pembicara === p ? null : p); } }
   else if (e.key === 'Escape' && L.pilih) { const s = cariSeg(L.pilih); L.pilih = null; if (s) gantiNode(s); }
 });
@@ -667,7 +708,40 @@ function teksTranskrip() {
   return ['TRANSKRIP RAPAT — ' + R.judul, tglPanjang(R.mulai) + ' · mulai ' + jamDinding(R.mulai) + ' · durasi ' + jam(R.durasi) + ' · ' + (R.mode === 'online' ? 'online' : 'tatap muka'),
     'Peserta: ' + (R.peserta.join(', ') || '-'), ''].concat(R.seg.map(barisTranskrip)).join('\n');
 }
-function promptNotulen(sertakanTranskrip = true) {
+function promptNotulen(sertakanTranskrip = true) { return R.acara === 'kuliah' ? promptKuliah(sertakanTranskrip) : promptRapat(sertakanTranskrip); }
+function promptKuliah(sertakanTranskrip = true) {
+  return [
+    'Kamu asisten penyusun ringkasan kuliah. Susun RINGKASAN KULIAH dalam Bahasa Indonesia dari transkrip di bawah.',
+    'Transkrip berasal dari speech-to-text, jadi bisa ada salah dengar, terutama nama obat, istilah, dan angka.',
+    '',
+    'Format:',
+    '1. Identitas: judul materi, tanggal, waktu, pengajar, jenis (tatap muka/online)',
+    '2. Topik utama dan ruang lingkup',
+    '3. Poin-poin materi per subtopik',
+    '4. Definisi (dari kalimat bertanda [DEFINISI])',
+    '5. Poin penting (dari kalimat bertanda [PENTING])',
+    '6. Pertanyaan dan diskusi (dari kalimat bertanda [PERTANYAAN])',
+    '7. Daftar obat yang disebut, dengan indikasi dan cara pakai menurut dosen',
+    '',
+    'Aturan:',
+    '- Hanya gunakan isi transkrip. JANGAN menambah fakta, definisi, atau referensi dari luar transkrip.',
+    '- Angka dosis, satuan, dan frekuensi: tulis apa adanya dan beri tanda [VERIFIKASI]. Jangan memperbaikinya sendiri.',
+    '- Nama obat yang tampak keliru: tulis dengan tanda [?] dan jangan menebak.',
+    '- Informasi yang tidak ada di transkrip tulis "…".',
+    '- Di akhir, buat daftar "Perlu dicek" untuk bagian yang meragukan.',
+    '',
+    'DATA KULIAH',
+    'Judul: ' + R.judul,
+    'Tanggal: ' + tglPanjang(R.mulai) + ', mulai ' + jamDinding(R.mulai) + (R.selesai ? ' s.d. ' + jamDinding(R.selesai) : ''),
+    'Durasi: ' + jam(R.durasi),
+    'Jenis: ' + (R.mode === 'online' ? 'online' : 'tatap muka'),
+    'Pengajar: …',
+    R.istilah && R.istilah.length ? 'Istilah penting: ' + R.istilah.join(', ') : '',
+    '',
+    sertakanTranskrip ? 'TRANSKRIP' : 'TRANSKRIP: terlampir sebagai file .txt. Lampirkan file itu bersama prompt ini.',
+  ].filter((x, i, a) => !(x === '' && a[i - 1] === '')).concat(sertakanTranskrip ? R.seg.map(barisTranskrip) : []).join('\n');
+}
+function promptRapat(sertakanTranskrip = true) {
   return [
     'Kamu notulis rapat profesional. Susun NOTULA RAPAT resmi dalam Bahasa Indonesia dari transkrip di bawah.',
     'Transkrip berasal dari speech-to-text, jadi mungkin ada salah dengar: perbaiki sesuai konteks, tapi JANGAN mengarang isi yang tidak ada.',
@@ -753,7 +827,7 @@ $('#listRapat').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.buka) {
     const r = await DB.ambil('rapat', b.dataset.buka); if (!r) return;
-    R = r; L.pembicara = null; L.pilih = null; L.tandaTunda = null; L.nSeg = r.seg.length;
+    R = r; L.pembicara = null; L.pilih = null; L.tandaTunda = null; L.nSeg = r.seg.length; setAcara(R.acara || 'rapat');
     if (R.status === 'jalan') { R.status = 'selesai'; R.terputus = true; R.selesai = R.selesai || null; await simpanSekarang(); }
     bukaSelesai();
   } else if (b.dataset.hapus) {
