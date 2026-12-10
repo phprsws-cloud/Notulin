@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#0B5F69">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
-<!-- Notulin v1.3 · Tahap 1 (live) · 9 Des 2026 -->
+<!-- Notulin v1.4 · Tahap 1 (live) · 9 Des 2026 -->
 <style>
 :root{--ink:#15171C;--abu:#5A606B;--garis:#E3E6EA;--latar:#F6F7F9;--utama:#0B5F69;--merah:#C2362F;
 --k:#1F4E8C;--kb:#E8F1FB;--kl:#CFE0F5;--t:#B35F00;--tt:#8A4B00;--tb:#FFF4E5;--tl:#FFE2BA;--p:#5B3B8C;--pb:#F1ECF8;--pl:#E2D6F2}
@@ -99,7 +99,7 @@ footer.bawah{position:sticky;bottom:0;display:flex;flex-wrap:wrap;align-items:ce
 </head>
 <body>
 <header>
-  <button class="logo" id="logo" aria-label="Ke halaman awal">Notulin</button><span class="ver" id="ver" title="Versi aplikasi">v1.3</span>
+  <button class="logo" id="logo" aria-label="Ke halaman awal">Notulin</button><span class="ver" id="ver" title="Versi aplikasi">v1.4</span>
   <div class="judul"><h1 id="hJudul">Rapat baru</h1><div class="sub" id="hSub">Transkrip rapat otomatis · Bahasa Indonesia</div></div>
   <div class="pill hide" id="hPill"><span class="titik"></span><span id="hWaktu">00:00:00</span></div>
   <div class="aksi">
@@ -179,8 +179,8 @@ footer.bawah{position:sticky;bottom:0;display:flex;flex-wrap:wrap;align-items:ce
     <div class="kartu">
       <h2>1 · Buat notulen</h2>
       <p>Prompt berisi transkrip, penanda, dan format notula resmi (identitas rapat, peserta, agenda, pembahasan, keputusan, tindak lanjut: siapa · apa · kapan). Salin, lalu tempel ke Claude.</p>
-      <div class="info"><b>Transkrip panjang?</b> Unduh .txt, lampirkan ke Claude, lalu tempel prompt format di bawah.</div>
-      <div class="aksi"><button class="btn utama besar" id="bPromptFormat">Salin prompt format saja</button><button class="btn besar" id="bPrompt">Salin prompt + transkrip</button><a class="btn besar" href="https://claude.ai/new" target="_blank" rel="noopener">Buka Claude</a></div>
+      <div class="info"><b>Transkrip panjang?</b> Unduh .txt, lampirkan ke Claude, lalu tempel prompt format di bawah.<br><b>Sudah diproses Whisper?</b> Lampirkan .txt live <b>dan</b> file "… - whisper.txt", lalu pakai prompt dua sumber.</div>
+      <div class="aksi"><button class="btn utama besar" id="bPromptFormat">Salin prompt format saja</button><button class="btn besar" id="bPrompt">Salin prompt + transkrip</button><button class="btn besar" id="bPromptDua">Salin prompt dua sumber (+ Whisper)</button><a class="btn besar" href="https://claude.ai/new" target="_blank" rel="noopener">Buka Claude</a></div>
     </div>
     <div class="kartu">
       <h2>2 · Versi rapi (Whisper)</h2>
@@ -753,7 +753,7 @@ async function bukaSelesai() {
   try { pot = await DB.audio(R.id); } catch (e) {}
   const bag = new Set(pot.map(x => x.bag)).size, mb = pot.reduce((a, x) => a + (x.blob ? x.blob.size : 0), 0) / 1048576;
   $('#infoAudio').textContent = pot.length
-    ? 'Audio rapat tersimpan (' + (mb < 1 ? Math.max(1, Math.round(mb * 1024)) + ' KB' : mb.toFixed(1) + ' MB') + (bag > 1 ? ', ' + bag + ' bagian' : '') + '). Simpan ke laptop, lalu proses dengan Whisper (Tahap 2) untuk teks yang lebih akurat — rapat 1 jam ± 1 jam proses, bisa ditinggal.'
+    ? 'Audio rapat tersimpan (' + (mb < 1 ? Math.max(1, Math.round(mb * 1024)) + ' KB' : mb.toFixed(1) + ' MB') + (bag > 1 ? ', ' + bag + ' bagian' : '') + '). Simpan ke laptop, lalu proses dengan Whisper (Tahap 2) untuk teks yang lebih akurat (C:\\Notulin-Whisper, seret ke TRANSKRIP.bat) — rapat 1 jam ± 20 menit proses, bisa ditinggal.'
     : 'Tidak ada rekaman audio untuk rapat ini.';
   $('#bAudio').disabled = !pot.length;
 }
@@ -763,6 +763,27 @@ function barisTranskrip(s) { if (s.jeda) return '— jeda ' + jam(s.t) + ' —';
 function teksTranskrip() {
   return [(R.acara === 'kuliah' ? 'TRANSKRIP KULIAH — ' : 'TRANSKRIP RAPAT — ') + R.judul, tglPanjang(R.mulai) + ' · mulai ' + jamDinding(R.mulai) + ' · durasi ' + jam(R.durasi) + ' · ' + (R.mode === 'online' ? 'online' : 'tatap muka'),
     'Peserta: ' + (R.peserta.join(', ') || '-'), ''].concat(R.seg.map(barisTranskrip)).join('\n');
+}
+// prompt dua sumber: transkrip live (.txt Notulin) + transkrip Whisper ("… - whisper.txt"), keduanya dilampirkan
+function promptDua() {
+  const baris = promptNotulen(false).split('\n'), kuliah = R.acara === 'kuliah';
+  const aturan = [
+    'SUMBER: dua file terlampir.',
+    '(1) Transkrip LIVE (' + namaFile('.txt') + '): sumber utama untuk pembicara dan kalimat bertanda ' + (kuliah ? '[DEFINISI], [PERTANYAAN], [PENTING]' : '[KEPUTUSAN], [TUGAS], [PENTING]') + '.',
+    '(2) Transkrip WHISPER (' + namaFile(' - whisper.txt') + '): biasanya lebih tepat untuk istilah, nama obat, angka, dan bagian yang terlewat di live, tetapi kadang menghilangkan kata (mis. "bukan", "tidak") atau membalik makna.',
+    'Waktu [jj:mm:dd] kedua sumber dihitung dari awal rekaman, jadi kira-kira sejajar.',
+    '',
+    'Aturan menggabungkan:',
+    '- Pakai istilah dan nama obat dari Whisper bila di live jelas salah dengar.',
+    '- Bagian yang hanya ada di salah satu sumber boleh dipakai.',
+    '- Bila kedua sumber BERTENTANGAN makna (ada/tidak ada kata ingkar, agonis/antagonis, naik/turun, angka atau nama berbeda), JANGAN memilih sendiri: tulis kedua versi dengan tanda [BEDA MAKNA] dan masukkan ke daftar "Perlu dicek".',
+    '- Pembicara di Whisper selalu "Pembicara ?": tentukan pembicara dari transkrip live.',
+    ''
+  ];
+  const i = baris.findIndex(x => x === 'DATA RAPAT' || x === 'DATA KULIAH');
+  baris.splice(i, 0, ...aturan);
+  baris[0] = baris[0].replace('dari transkrip di bawah', 'dari DUA SUMBER transkrip terlampir');
+  return baris.map(x => x.startsWith('TRANSKRIP: terlampir') ? 'TRANSKRIP: dua file terlampir (live dan Whisper). Lampirkan keduanya bersama prompt ini.' : x).join('\n');
 }
 function promptNotulen(sertakanTranskrip = true) { return R.acara === 'kuliah' ? promptKuliah(sertakanTranskrip) : promptRapat(sertakanTranskrip); }
 function promptKuliah(sertakanTranskrip = true) {
@@ -833,6 +854,10 @@ async function salin(t) {
     let ok = false; try { ok = document.execCommand('copy'); } catch (e2) {} ta.remove(); return ok;
   }
 }
+$('#bPromptDua').onclick = async () => {
+  if (!R.seg.length) { toast('Transkrip masih kosong.'); return; }
+  toast(await salin(promptDua()) ? 'Prompt dua sumber tersalin. Lampirkan .txt live + file whisper.txt, lalu tempel di Claude.' : 'Gagal menyalin, coba lagi.');
+};
 $('#bPromptFormat').onclick = async () => {
   if (!R.seg.length) { toast('Transkrip masih kosong.'); return; }
   toast(await salin(promptNotulen(false)) ? 'Prompt format tersalin. Lampirkan file .txt lalu tempel di Claude.' : 'Gagal menyalin, coba lagi.');
